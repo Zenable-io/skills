@@ -92,9 +92,9 @@ start of each session. If it is missing, Claude asks before installing it. What 
   those requirements and produce a deliverable report; **`/zenable:triage`** to address
   unresolved Zenable review comments on the current PR/MR; **`/zenable:pr-metrics`**
   to render your organization's PR delivery history before and after Zenable
-  as a local report; **`/zenable:pr-risk`** to tune risk levels by rating real PRs/MRs or
-  scenarios you describe, then record feedback for Zenable to score or apply a
-  setting change you approve; **`/zenable:state-machines`** to find the state machines hiding
+  as a local report; **`/zenable:pr-risk`** to flag a PR/MR whose risk level is wrong,
+  or talk through and edit the risk settings with a warning before any change
+  that nothing tests or that lowers risk while the risk-based bypass is on; **`/zenable:state-machines`** to find the state machines hiding
   in status fields and flags, show where they get stuck or reach impossible
   states, and propose the rules they must follow as requirements;
   **`/zenable:diagram`** to draw a flow from the code, or what a change does to it, as

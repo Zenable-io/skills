@@ -1,30 +1,24 @@
 ---
 name: pr-risk
-description: Tune Zenable's pull request (GitHub PR) or merge request (GitLab MR) risk levels — explain why a PR/MR got its level, have the user rate real or described scenarios to calibrate the risk settings (including during onboarding, before any PR has hit the case), record disagreements as eval cases so Zenable scores the settings and proposes a fix, and draft a risk setting change (rubric weights, enabled dimensions, risk floors) that is applied only once the user agrees. Use this skill whenever the user disagrees with a PR or MR risk level, says something like "this merged as low, it should have been high", asks why a PR got its risk level or which setting would change it, wants to calibrate or set up risk levels, says what level a kind of change should get, or invokes `/zenable:pr-risk`.
+description: Work with Zenable's pull request (GitHub PR) or merge request (GitLab MR) risk levels — flag a PR/MR whose level is wrong and record it as an eval case so Zenable scores the settings and proposes a fix, or read the risk settings with the user and talk through edits (disable or reword a rubric dimension, add their own scenarios or context to it, change weights, floors or level thresholds), warning them before a change that nothing tests or that lowers risk while the risk-based bypass is on, and applying it only once they agree. Use this skill whenever the user disagrees with a PR or MR risk level, says something like "this merged as low, it should have been high", asks why a PR got its risk level, wants to set up, review or change the risk settings or rubric, is onboarding, says what level a kind of change should get, or invokes `/zenable:pr-risk`.
 ---
 
-# PR risk tuning
+# PR risk
 
-Help the user get risk levels they agree with. Show them assessments or
-scenarios, collect their ratings, and turn each disagreement into a change:
-feedback that Zenable scores, or a drafted setting change that you apply once
-they agree.
+Help the user get risk levels they agree with. There are two paths:
 
-Prefer real assessed PRs/MRs: they become eval cases that keep scoring every
-future setting change. Accept scenarios the user describes too, such as "a PR
-that edits CODEOWNERS should be at least high". A described scenario can't
-become an eval case, because a case needs a recorded grading, but it is often
-the quickest way to draft a floor, especially during onboarding.
+- **Flag a PR/MR.** Explain why it got its level and record the user's
+  feedback as an eval case. Zenable scores the current settings against every
+  case on the profile, and when one weight or floor change fixes the feedback
+  without breaking another case, puts a proposal in **Settings >
+  Configuration**.
+- **Edit the settings.** Read the profile's risk settings with the user, talk
+  through what they want different, draft the edit, warn them about anything
+  that could hurt them, and apply it once they say yes.
 
-A change lands in one of two ways:
-
-- **Feedback.** `add_pr_risk_eval_case` stores a rating on a real run as a
-  labelled case on the config profile that governed it. Zenable generates
-  variants of the PR/MR, scores the current settings against every case on
-  the profile, and when one weight or floor change fixes the feedback without
-  breaking another case, puts a proposal in **Settings > Configuration**.
-- **Direct change.** You draft the edit to the profile's risk settings, show
-  it, and apply it once the user says yes (see "Apply a setting change").
+Your main job on either path is to stop the user from hurting themselves: say
+plainly when a change is untested, moves levels they did not mean to move, or
+lets risky PRs/MRs merge with less review.
 
 Approval flows are never bypassed. Accepting a proposal goes through any flow
 that covers it, and so does any write that one covers. If a write comes back
@@ -72,13 +66,11 @@ with `-h` to find the flags.
 
 ## Choose the path
 
-- **One PR/MR.** The user named a PR/MR, or disagrees with one: follow
-  "Review one PR/MR".
-- **Calibrate.** The user wants to set up or check risk levels in general, is
-  onboarding, or describes what a kind of change should get: follow
-  "Calibrate with scenarios".
+- The user named a PR/MR, or disagrees with one: follow "Flag a PR/MR".
+- The user wants to set up, review or change the risk settings, is onboarding,
+  or says what level a kind of change should get: follow "Edit the settings".
 
-## Review one PR/MR
+## Flag a PR/MR
 
 ### 1. Identify it
 
@@ -117,15 +109,12 @@ zenable api pr-risk list --view run --repository-url <url> --change-ref <n> --js
 The CLI list defaults to the trailing 30 days. For an older PR/MR, add
 `--start-date YYYY-MM-DD` (windows are at most 366 days).
 
-For each run, read the level, the dimension scores, composite, floor level,
-worst file, level thresholds, any merge the risk-based bypass executed on it,
-and any existing feedback.
-
-Show the user the latest assessment before going further: its level, composite
-score, score for each dimension, worst file, and any floor that applied.
-Compare its commit with the PR/MR head. If they differ, say which commit was
-assessed and that the newest commit has not been. On GitHub, also report the
-`Zenable Risk Assessment` check from `statusCheckRollup`.
+Show the user the latest assessment: its level, composite score, score for
+each dimension, worst file, any floor that applied, and any merge the
+risk-based bypass executed on it. Compare its commit with the PR/MR head. If
+they differ, say which commit was assessed and that the newest commit has not
+been. On GitHub, also report the `Zenable Risk Assessment` check from
+`statusCheckRollup`.
 
 If the user has not said which level they expected and why, ask now. If they
 are happy with the level, stop here.
@@ -134,90 +123,162 @@ are happy with the level, stop here.
 
 Call `get_pr_risk_eval_suite` with `repository_url`, `change_ref`, and
 optionally `coverage_run_id` (default: the newest run). It costs 10 credits.
-It returns:
+It returns the run's `recorded_grading` (rubric with weights, PR facts,
+per-file scores, `floor_metric_values`) and the profile's eval suite (cases,
+the latest scoring run, the latest comparison, and any pending proposal).
 
-- `recorded_grading`: grader path and model, rubric with weights, PR facts,
-  per-file scores, `floor_metric_values`.
-- The profile's eval suite: the cases and their labels, the latest scoring run
-  with its exact agreement, the latest comparison (fixed, regressed,
-  unchanged), and any pending proposal with its status.
+Show the user which file was worst, which dimensions scored highest in it, and
+which weights and floors set the level. If the suite already holds feedback on
+this run, or a pending proposal fixes it, say so and offer to accept that
+proposal (see "Accept a proposal") instead of adding more.
 
-From `recorded_grading`, show the user which file was worst, which dimensions
-scored highest in it, and which weights and floors set the level. Level
-thresholds are fixed; only weights, enabled dimensions and floors can move a
-level. A floor is often the honest lever: it sets a minimum level from facts
-about the change (`floor_metric_values`) rather than overriding the grader's
-judgment.
-
-If the suite already holds feedback on this run, or a pending proposal fixes
-it, tell the user and offer to accept that proposal (see "Accept a proposal")
-instead of adding more.
-
-### 4. Change it
+### 4. Act on it
 
 Offer the user both, and do what they choose:
 
 - **Record feedback** (see "Record feedback"). Best when they are unsure which
   setting is wrong: Zenable searches for a change that breaks no other case.
-- **Draft a change** (see "Apply a setting change"). Best when the fix is
-  clear, for example a floor for a kind of file. Offer to record feedback as
-  well, so the case keeps checking future changes.
+- **Edit the settings** (see "Edit the settings"). Best when the fix is clear.
+  Record the feedback as well, so this PR/MR keeps checking future changes.
 
-## Calibrate with scenarios
+## Edit the settings
 
-### 1. Gather scenarios
+### 1. Read them
 
-Ask which repositories matter, then build a short set, about six, covering
-every level.
+1. **Find the profile.** For a PR/MR, use the profile its eval suite names,
+   since that profile governed the run. Otherwise, or if it names none,
+   resolve the profile a repository uses now:
+   `zenable api config-profiles list-resolve --repo <owner/repo> --json` (omit
+   `--repo` for the tenant default).
+2. **Read it in full:** `zenable api config-profiles get --profile-id <id> --json`.
+   The risk settings are `config.pr_reviews.risk`. Note the profile's
+   `parent_id`.
+3. **Find who it affects:**
+   `zenable api config-profiles list-usage --profile-id <id> --json`. Every
+   repository listed gets the change.
+4. **Read the eval cases:**
+   `zenable api pr-risk list-evals-cases --config-profile-parent-id <parent_id> --json`.
+   The cases with strategy `feedback` are PRs/MRs someone said Zenable got
+   wrong, with the level they expected and why. The others are generated
+   variants of those.
 
-**Real PRs/MRs first.** List recent assessments, newest per PR/MR:
+### 2. Talk it through
 
-```bash
-zenable api pr-risk list --repository-url <url> --start-date YYYY-MM-DD --json
-```
+Show the user the risk settings in plain terms:
 
-Run `zenable api pr-risk list -h` for the `--view`, `--risk-level` and sorting
-flags. Pick across levels, and include any that merged through the risk-based
-bypass. If there are few or none yet, rely on described scenarios.
+- **Rubric:** each enabled dimension's name, weight, and one line on what it
+  scores. `rubric_overrides` null means the built-in rubric is in use.
+- **Level thresholds:** the composite score (0 to 10) where medium, high and
+  critical start.
+- **Floors:** each one's name, what it matches, and its minimum level.
+- **Risk-based bypass:** `pr_risk_based_bypass.max_risk`. Anything other than
+  `never` means the Zenable app merges a PR/MR at or below that level for its
+  author when they signal they want it merged, without the usual merge rules.
 
-**Described scenarios.** Ask the user for the changes they care about, including
-ones that haven't happened yet: files or paths touched, size, what the change
-does, and the level they expect. Suggest common ones when they are unsure:
-CODEOWNERS or CI pipeline edits, database migrations, authentication or
-permission code, infrastructure, dependency bumps, documentation only, very
-large changes. Before drafting a floor for paths, list the tenant's sensitive
-file sets (`zenable api sensitive-file-sets list --json`); one may already
-cover them.
+Ask what they want different. Let them answer in their own words, including
+changes no PR/MR has hit yet, such as "migrations should always be high" or
+"we don't care about test coverage". Match each one to the setting that fits:
 
-### 2. Rate them
+- A kind of file, a path, a size or a finding count that should never be
+  below a level: a **floor**. Before drafting one for paths, list the tenant's
+  sensitive file sets (`zenable api sensitive-file-sets list --json`); one may
+  already cover them.
+- A dimension they don't care about: **disable** it, or lower its weight.
+- A dimension that misses what they care about: **reword** its description, or
+  add their scenarios and context to it as examples. The description is the
+  instruction Zenable's grader scores against, up to 4096 characters.
+- A concern no dimension covers: **add** a dimension. At most six may be
+  enabled, so disable one first if six are.
+- One dimension that should count more or less than the others: a **weight**
+  (1 to 100).
+- Everything lands too high or too low: **level thresholds**. Suggest this
+  last; it moves every level on every PR/MR.
 
-Show one scenario at a time:
+### 3. Draft the edit
 
-- **Real:** title and link, assessed level, the dimensions that scored highest,
-  worst file, and any floor that applied.
-- **Described:** what would decide its level today. Say which existing floors
-  would match it and the lowest level they guarantee. Without a recorded
-  grading you cannot say what the grader would score, so say so rather than
-  guess.
+Change `config.pr_reviews.risk` only.
 
-Ask for **right**, **should be <level>**, or **skip**, and a one-line reason for
-any disagreement. Keep a running list of the answers.
+- **Floors:** copy the shape of an existing floor. A leaf (`"type": "rule"`)
+  holds a `rule` with exactly one of `condition` (a `metric`, `operator` and
+  `threshold`, for example `total_loc_changed` `at_least` `1000`), `scope` (for
+  example `{"scope_type": "path_pattern", "values": ["db/migrations/**"]}`) or
+  `sensitive_files` (a `sensitive_file_set_id`). Combine leaves with an
+  `"type": "operation"` node whose `operator` is `and`, `or` or `not`. Give each
+  new floor a short `name`. At most 20 floors.
+- **Rubric:** `rubric_overrides` is the full list of dimensions, each with
+  `name`, `description`, `weight` and `enabled`. Keep a disabled dimension in
+  the list rather than deleting it, so it can be turned back on. Copy every
+  dimension the user did not ask to change exactly as it is.
+  - If `rubric_overrides` is null, editing any dimension means supplying all
+    of them. Copy the built-in dimensions word for word from the
+    `recorded_grading.rubric` of a recent run (`get_pr_risk_eval_suite`, 10
+    credits), with `enabled: true`, then make the edit. Never write a built-in
+    dimension from memory or paraphrase one.
+  - Keep a dimension's `name` when you reword it. A new name is a new
+    dimension.
+- **Level thresholds:** `medium`, `high` and `critical`, ascending.
+- Leave every other setting as it is.
 
-### 3. Propose the changes
+### 4. Check for foot-guns
 
-Group the disagreements and draft the fewest setting changes that fix them:
+Before showing the draft, check each of these and say every one that applies,
+in plain words:
 
-- A kind of file or path that should never be below a level: a **floor**.
-- A size or finding count that should raise the level: a **floor** on a metric.
-- A dimension the user thinks counts too much or too little across several
-  real PRs: a **weight** change, or disabling the dimension.
+- **Nothing tests it.** Compare the change with the feedback cases. If no case
+  is a PR/MR this change is meant to fix, Zenable has no way to tell whether it
+  works or what it breaks. Ask the user for an example PR/MR that Zenable got
+  wrong in the way this change fixes. Offer to find one: search merged
+  PRs/MRs (`gh pr list --state merged --search "<words>"` or
+  `glab mr list --merged --search "<words>"`), then confirm Zenable assessed it
+  (see "Read the record"). Record it as feedback first (see "Record
+  feedback"), so every eval run checks it. If the example already gets the
+  level the user wants, tell them; the change may not be needed. If they want
+  to go ahead without an example, say the change is untested and continue
+  only on their explicit yes.
+- **It moves other cases.** For each feedback case, say whether the change
+  could move it. A floor moves a case only if that PR/MR matches it; check the
+  PR/MR's files with `gh` or `glab` when a path matters. Weight, rubric and
+  threshold changes can move any case: say which ones might move, and don't
+  guess their new levels.
+- **It lowers risk while the bypass is on.** If `max_risk` is not `never`,
+  anything that can lower a level (a lower weight, a disabled or narrowed
+  dimension, a removed floor, a higher threshold) can let PRs/MRs that used to
+  need review merge without it. Name the levels at risk.
+- **It changes what the grader reads.** Rewording, adding or renaming a
+  dimension changes the text Zenable scores every PR/MR against, so levels can
+  shift on changes unrelated to the user's example. The next eval run grades
+  the cases again with the new wording.
+- **It reaches other repositories.** Name every repository from the profile's
+  usage, not only the one the user asked about.
 
-Check each draft against every rated scenario, not only the ones it fixes, and
-show the user any it would change for the worse. Then, with their agreement:
+### 5. Show it and apply
 
-- Record each real disagreement as feedback (see "Record feedback"). Say the
-  total cost first: 10 credits per case.
-- Apply the drafted changes (see "Apply a setting change").
+Show the draft as a before and after of the risk settings only, with the
+profile name, the repositories it affects, and every warning from step 4. Ask
+for an explicit yes. Then:
+
+1. Run `zenable auth can-i settings:manage` (see "Pre-flight").
+2. The update replaces the whole `config`, so send the complete `config` you
+   read with only your edit in it, never a fragment:
+
+   ```bash
+   zenable api config-profiles update --profile-id <id> --body-file <file> --json
+   ```
+
+   with `{"config": <the full config>}` in the file. Write the file outside the
+   repository, and delete it afterwards.
+3. Read the profile again and check that only the risk settings you drafted
+   changed. If the response says the change is waiting for approval, report
+   that instead and stop.
+
+A validation error means the draft is wrong: show the user the error, fix the
+draft, and ask again before retrying.
+
+Tell the user that the change applies from the next assessment, and that the
+next scheduled eval run scores the new settings against every case. They can
+check the result later with
+`zenable api pr-risk list-evals-summary --config-profile-parent-id <parent_id> --json`
+or under **Evaluations > PR risk**.
 
 ## Record feedback
 
@@ -253,58 +314,15 @@ If the response says it is waiting for approval, tell the user the change has
 not been applied yet and that the approvers decide; do not apply it another
 way.
 
-## Apply a setting change
-
-1. **Find the profile.** For a real PR/MR, use the profile its eval suite
-   names, since that profile governed the run. Otherwise, or if it names none,
-   resolve the profile a repository uses now:
-   `zenable api config-profiles list-resolve --repo <owner/repo> --json` (omit
-   `--repo` for the tenant default).
-2. **Read it in full:** `zenable api config-profiles get --profile-id <id> --json`.
-   Find which repositories use it
-   (`zenable api config-profiles list-usage --profile-id <id> --json`), because
-   the change applies to all of them.
-3. **Draft** the edit to `config.pr_reviews.risk` only:
-   - `floors`: add or edit entries, copying the shape of an existing floor. A
-     leaf (`"type": "rule"`) holds a `rule` with exactly one of `condition` (a
-     `metric`, `operator` and `threshold`, for example `total_loc_changed`
-     `at_least` `1000`), `scope` (for example
-     `{"scope_type": "path_pattern", "values": ["db/migrations/**"]}`) or
-     `sensitive_files` (a `sensitive_file_set_id`). Combine leaves with an
-     `"type": "operation"` node whose `operator` is `and`, `or` or `not`. Give
-     each new floor a short `name`.
-   - `rubric_overrides`: change a dimension's `weight` (1 to 100) or `enabled`.
-     Keep every dimension's `name` and `description` exactly as they are. If
-     `rubric_overrides` is null, the built-in rubric is in use; prefer a floor,
-     because overriding means supplying every dimension.
-   - Leave `level_thresholds` and every other setting unchanged.
-4. **Show the draft** as a before and after of the risk settings only, with the
-   profile name, the repositories it affects, and which rated scenarios it
-   changes. Ask for an explicit yes.
-5. **Apply** on that yes. The update replaces the whole `config`, so send the
-   complete `config` you read with only your edit in it, never a fragment:
-
-   ```bash
-   zenable api config-profiles update --profile-id <id> --body-file <file> --json
-   ```
-
-   with `{"config": <the full config>}` in the file. Write the file outside the
-   repository, and delete it afterwards.
-6. **Confirm.** Read the profile again and check that only the risk settings
-   you drafted changed. If the response says the change is waiting for
-   approval, report that instead and stop.
-
-A validation error means the draft is wrong: show the user the error, fix the
-draft, and ask again before retrying.
-
 ## Caveats
 
 Say these plainly when they apply:
 
 - Only runs graded since Zenable started recording grading inputs can be
   read. Older runs return a capture error.
-- Floors evaluate against the metric values recorded at review time, not the
-  PR/MR as it is now. A new floor applies from the next assessment; it does not
-  change levels already published.
+- A settings change applies from the next assessment; it does not change
+  levels already published.
 - Floors on finding counts only fire after a review has run; size and path
   floors apply from the diff alone.
+- Zenable's own proposals change only weights, enabled dimensions and floors.
+  Rewording, new dimensions and thresholds come only from edits like these.
