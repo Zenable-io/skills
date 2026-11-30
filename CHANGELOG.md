@@ -6,6 +6,18 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 <!-- version list -->
 
+## v5.3.0 (2026-11-30)
+
+### Features
+
+- License the skills under Apache-2.0 (#62) ([#62](https://github.com/Zenable-io/skills/pull/62),
+  [`31381c0`](https://github.com/Zenable-io/skills/commit/31381c05f0528b6f850f5b7a7efd337ec9239b41))
+
+- **pr-risk**: Edit risk settings after checking scope, impact and foot-guns (#64)
+  ([#64](https://github.com/Zenable-io/skills/pull/64),
+  [`db86235`](https://github.com/Zenable-io/skills/commit/db86235d036b3525d857578e52479b126a673333))
+
+
 ## v5.2.0 (2026-11-24)
 
 ### Bug Fixes
