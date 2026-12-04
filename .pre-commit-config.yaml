@@ -21,7 +21,7 @@ repos:
      - id: shellcheck
        args: [ -x, --source-path=SCRIPTDIR ]
  - repo: https://github.com/trufflesecurity/trufflehog
-   rev: d232362a64a09a9e7d58267b8f5acef00ae90e23  # frozen: v3.100.0
+   rev: 4ef51f69ca6347aaa76a5e64a87eac9c0c909f71  # frozen: v3.100.1
    hooks:
      - id: trufflehog
        # Check the past 2 commits; it's useful to make this go further back than main when running this where main and HEAD are equal
