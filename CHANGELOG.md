@@ -6,6 +6,20 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 <!-- version list -->
 
+## v5.3.1 (2026-12-24)
+
+### Bug Fixes
+
+- **assessment**: Keep chart legends above the plot (#65)
+  ([#65](https://github.com/Zenable-io/skills/pull/65),
+  [`f9f4150`](https://github.com/Zenable-io/skills/commit/f9f4150ff430d21b7f4c3ec86177da0d4d3038be))
+
+### Chores
+
+- **deps**: Automated dependency updates (#63) ([#63](https://github.com/Zenable-io/skills/pull/63),
+  [`83b547e`](https://github.com/Zenable-io/skills/commit/83b547e7226011ee00c8bfca163b76924d781ba3))
+
+
 ## v5.3.0 (2026-11-30)
 
 ### Features
