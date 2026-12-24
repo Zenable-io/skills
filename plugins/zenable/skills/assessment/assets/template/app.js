@@ -2012,6 +2012,8 @@
         textStyle: { color: "#fff" },
       },
       legend: {
+        // ECharts 6 defaults to the bottom, over the date labels.
+        top: 0,
         data: ["Commits", "Merges", "PR merges"],
         textStyle: { color: t.ink, fontFamily: "Raleway, sans-serif" },
       },
@@ -2088,6 +2090,8 @@
         },
       },
       legend: {
+        // ECharts 6 defaults to the bottom, over the date labels.
+        top: 0,
         data: ["Lines added", "Lines removed", "Mean commit size"],
         textStyle: { color: t.ink, fontFamily: "Raleway, sans-serif" },
       },
@@ -2937,6 +2941,8 @@
       findLiteralDisplayIds,
       loadChartLib,
       ensureChartLibs,
+      buildYearlyChart,
+      buildCommitSizeChart,
       CHART_LIBS,
       FINDINGS_ORDERED,
       STRENGTHS_ORDERED,
