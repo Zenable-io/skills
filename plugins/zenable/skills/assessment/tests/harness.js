@@ -186,7 +186,7 @@ function loadApp(report, options = {}) {
   if (!exported) {
     throw new Error("app.js did not call __ZENABLE_TEST_HOOK__ — seam missing?");
   }
-  return { api: exported, window, document, loads, warnings, errors };
+  return { api: exported, window, document, sandbox, loads, warnings, errors };
 }
 
 /** The smallest window.REPORT that lets app.js initialize. */
