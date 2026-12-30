@@ -22,6 +22,8 @@ Phase 1 is where the value is. A strawman built from the user's own ADRs lands v
 
 ## Pre-flight
 
+**If another skill asked for pre-flight only,** run this section, report the result, and stop before Phase 1. That caller already has its requirements and needs only the environment checks. Skip the workspace step too, since the caller has its own.
+
 Before any collection work, verify the environment and tell the user what you found.
 
 ### zenable CLI
