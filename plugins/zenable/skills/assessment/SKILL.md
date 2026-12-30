@@ -1,6 +1,6 @@
 ---
 name: assessment
-description: Run a guided, end-to-end code assessment — frame the engagement, onboard the codebase's requirements via the setup skill, run `zenable check` plus an AI review pass against those same requirements, merge and verify the findings, and produce a polished HTML report bundle. Use this skill whenever the user asks to "scan", "audit", "review", or "assess" a codebase against custom requirements, compliance frameworks, or security concerns; whenever they want a deliverable report (PDF/HTML) summarizing a code review engagement; or whenever they invoke `/zenable:assessment`. Also trigger for phrases like "do a security review of this repo", "build me a compliance scan report", "I need to audit this codebase against X", or "scan this code for Y".
+description: Run a guided, end-to-end code assessment — frame the engagement, onboard the codebase's requirements via the setup skill, run `zenable check` plus an AI review pass against those same requirements, merge and verify the findings, and produce a polished HTML report bundle. Use this skill whenever the user asks to "scan", "audit", "review", or "assess" a codebase against custom requirements, compliance frameworks, or security concerns; whenever they want to check a codebase against all of their requirements, a chosen subset, or a single requirement; whenever they want a deliverable report (PDF/HTML) summarizing a code review engagement; or whenever they invoke `/zenable:assessment`. Also trigger for phrases like "do a security review of this repo", "build me a compliance scan report", "I need to audit this codebase against X", "scan this code for Y", or "assess this repo against just our X requirement".
 ---
 
 # Zenable assessment
@@ -104,6 +104,42 @@ the useful parts into the plan and the requirements.
 Record all of this in `frame.md`, and the running narrative of decisions — and
 why they changed — in `interview-log.md`.
 
+### Choose which requirements to assess
+
+An assessment covers one of three selections. If the user already named
+requirements when they invoked the skill, that is the answer; otherwise ask.
+
+- **All** (default): every requirement in force for the target, plus any that
+  `setup` adopts during this engagement.
+- **Subset**: the requirements the user picks, by name, ID, or theme ("the
+  secrets ones").
+- **One**: a single requirement, assessed in depth.
+
+For a subset or one, resolve the selection against the requirements that exist
+before going further. List the active ones with the Zenable MCP
+(`get_requirements`), or with
+`zenable api requirements list --effective-active true --limit 200 --json`,
+paging with `--offset` until you have `total`. This needs a signed-in user, so
+if it fails, run `setup`'s pre-flight first (see "Run `setup`"). Then:
+
+- **Show the match and get a yes.** Give the full title of each requirement you
+  matched. A theme or a partial name is a guess until the user confirms it.
+- **Nothing matches?** Say so. Never substitute the nearest one. Offer to author
+  the missing requirement through `setup`.
+- **Record the family ID** (`parent_id`), which stays the same when a
+  requirement is edited, and the version ID (`id`), which pins the wording you
+  assessed against.
+- **Compare its scope to the target.** A requirement whose scope covers none of
+  the target's files cannot produce a finding. Tell the user now, rather than
+  reporting a clean result later.
+
+Write the selection to `frame.md`: the mode, each title with both IDs, and how
+many active requirements were left out. The selection holds for every later
+phase. If the user widens it midway, update `frame.md` and rerun Phase 2.
+
+Selection narrows *what* is judged, not how carefully. One requirement usually
+suits **Fast** depth, unless the audience is external.
+
 ### Set up the workspace
 
 Establish a workspace inside the target repo (or cwd if there is no repo).
@@ -162,6 +198,13 @@ Invoke it as `zenable:setup` (the user can also type `/zenable:setup`).
 Do not restate or re-implement any of that here — a second copy of the
 pre-flight and requirement-authoring workflow will drift from setup's.
 
+**For a subset or one, when every selected requirement already exists,** run only
+setup's pre-flight: tell it to stop before its Phase 1. Mining the repo for new
+requirements would widen a selection the user just narrowed. Then write
+`requirements.md` yourself, with the title, full text, IDs, and scopes of each
+selected requirement as Zenable returned them. If some are missing, have setup
+author only those.
+
 Two things to pass it:
 
 - **The workspace you just created.** Setup defaults to its own
@@ -177,8 +220,9 @@ Setup owns the pre-flight gates. If it stops because the CLI isn't installed,
 the user isn't authenticated, or the MCP isn't available, this skill stops too —
 without persistent scopes and requirements, most of the workflow's value is gone.
 
-When setup finishes, `requirements.md` holds the adopted requirements with their
-Zenable IDs and scopes. Those IDs are what findings reference later via
+Either way, `requirements.md` ends up holding the requirements under assessment,
+with their Zenable IDs and scopes. For **all**, add the active requirements that
+already applied to the target before setup ran. Those IDs are what findings reference later via
 `requirementIds`, so the assessment can cross-link every finding back to the
 requirement it violates.
 
@@ -244,6 +288,26 @@ zenable check --branch \
 If the user wants the full tree rather than the branch diff, drop `--branch` and
 pass globs. Show them the command before running it.
 
+**Assessing a subset or one requirement?** Run `zenable check -h` first. If it
+lists a flag that filters by requirement, use it with the selected IDs. If not,
+the check evaluates every requirement in force. Tell the user that, since it
+costs the same as a full run. Either way, reduce the report to the selection:
+
+```bash
+uv run --script <skill-path>/scripts/select_findings.py \
+  --report <workspace>/evidence/findings/zenable-check.json \
+  --requirement <family-id> [--requirement <family-id> ...] \
+  --out <workspace>/evidence/findings/zenable-check.selected.json
+```
+
+Use `zenable-check.selected.json` wherever a later step says `zenable check`
+output. Keep the full report beside it as evidence. Findings with no requirement
+attached, such as those from custom rules, are left out and counted.
+
+**Zero findings is not a pass.** The report does not say which requirements were
+evaluated against which file. Reach each requirement's status through the AI
+review pass below, and treat anything listed under `incomplete` as not checked.
+
 **Filter known-noise rules before populating findings.** Some rules are test
 fixtures or universal-good-practice nags that fire on every file and dilute the
 signal. When you see floods of identical findings of that shape — same rule,
@@ -256,6 +320,12 @@ unsure whether a rule is signal or noise, ask the user before suppressing.
 Now do a second pass the CLI cannot do. For each requirement, walk the relevant
 files looking for what the deterministic scanner missed: architectural concerns,
 threat-model gaps, design-level issues, anything needing judgment.
+
+"Each requirement" means each *selected* requirement. With a subset or one,
+spend the depth budget on every place it applies, and record what complies as
+well as what does not. If you notice a serious problem outside the selection,
+tell the user directly and let them decide whether to widen it. Do not add it to
+the report on your own.
 
 **Map before you read.** Start from the README, build and deploy config,
 dependency list, entry points (main, routes, handlers, jobs, CLI commands), and
@@ -301,7 +371,9 @@ finding is.
 
 ### Merge
 
-Combine the two streams into a single deduplicated list:
+Combine the two streams into a single deduplicated list. With a subset or one,
+every finding's `requirementIds` must include a selected requirement; drop any
+that does not:
 
 - Same file + same rule or requirement + overlapping line range → one merged
   finding, `source: "merged"`, both sources captured in evidence
@@ -421,6 +493,11 @@ they want. The template ships with all of these — keeping a section means
 filling it; removing one means deleting both the `data.js` field and the HTML
 `<section>`.
 
+For a subset or one, propose leaving out SAMM maturity, CVEs, and the
+dependency inventory unless a selected requirement is about them: they describe
+the whole codebase, which this assessment did not judge. Keep Custom
+Requirements Review even with no findings, since it carries the answer.
+
 - **1. Executive summary** — required
 - **2. Scope** — required (Phase 1 framing goes here)
 - **3. Trust Boundary, Data Flow & Attack Paths** — optional; a mermaid data-flow
@@ -517,7 +594,10 @@ Fill in:
   the coverage statement: the depth chosen, the expected load assumed, and what
   was not read or could not be run. A report that is silent on its own limits
   will be read as if it had none, and that is where it loses a skeptical
-  reader
+  reader. For a subset or one, name the selected requirements in
+  `scope.inScope`, put "all other requirements (N active)" in
+  `scope.outOfScope`, and say so in `meta.engagement` and the first takeaway.
+  Never let the report imply that the codebase as a whole was assessed
 - `samm.domains[*].score` — if section 4 is in; assess each domain against what
   you've seen
 - `strengths` — what's *good* about the codebase, with the same evidence rigor as
@@ -529,8 +609,10 @@ Fill in:
   that deletes code), **If we skip it** (the consequence in the reader's terms)
 - `cves` — only confirmed-exploitable; dependency CVEs without a usable code path
   belong in a single roll-up finding
-- `customRequirements.sections` — one per requirement, with `requirementId` set
-  to the Zenable ID from `requirements.md`
+- `customRequirements.sections` — one per requirement under assessment, with
+  `requirementId` set to the Zenable ID from `requirements.md`. Use `ok` only
+  when you inspected the code it applies to; if it applies to nothing in the
+  target, or could not be evaluated, use `scope-limited` and say which
 - `recommendations` — one per finding cluster, citing `relatedFindingKeys`
 - `trustBoundary`, `attackPaths` — only if section 3 is in; author the
   `summary`/`points`/`mermaid` source and the demonstrated attack paths.
@@ -771,6 +853,10 @@ at least:
 - **Balance** — do the strengths feel proportionate, or does the whole read too
   harsh or too soft?
 
+With only one or a few requirements, distribution and groupings have little to
+say. Ask fewer questions, and ask instead whether the verdict on each
+requirement is one the user would defend.
+
 Ask them as quick gut-feel reactions, not homework. Offer your own read first so
 the user is reacting, not authoring.
 
@@ -847,6 +933,8 @@ parallel and stay out of your context.
 
 - `scripts/extract_metrics.py` — git-derived metrics into `metrics.json`,
   optionally inlined into the report HTML. Run once per assessment.
+- `scripts/select_findings.py` — reduces the `zenable check` JSON report to the
+  findings attributed to the selected requirements. For a subset or one only.
 - `scripts/hash_artifacts.py` — SHA-256 and deterministic tree-hash of the
   provided artifacts, from a spec, into `evidence/artifacts.json`. Pin with
   `--commit` for reproducible hashes.
@@ -868,7 +956,7 @@ parallel and stay out of your context.
   from the index the app publishes, pins them into the report, and vendors the
   same bytes for `file://` review. Required before building. The template holds
   no pin of its own, so a version bump on the platform needs no change here.
-- Every transform takes `--out <evidence/x.json>` and an optional
+- Every appendix transform takes `--out <evidence/x.json>` and an optional
   `--html <report/index.html>` to inline at build time between its
   `<!-- *-BEGIN/END -->` markers. Tests live in `scripts/tests/`
   (`uv run --with pytest pytest scripts/tests/`).

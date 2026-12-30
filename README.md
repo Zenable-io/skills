@@ -88,8 +88,8 @@ start of each session. If it is missing, Claude asks before installing it. What 
 - **Skills** — thirteen of them, all invocable as `/zenable:<name>`. **`/zenable:review`**
   for autonomous, requirement-aware code review; **`/zenable:setup`** to onboard a
   codebase by turning the standards you've already written down into scoped
-  Zenable requirements; **`/zenable:assessment`** to run a full assessment on top of
-  those requirements and produce a deliverable report; **`/zenable:triage`** to address
+  Zenable requirements; **`/zenable:assessment`** to assess a codebase against
+  all of those requirements, a subset, or just one, and produce a deliverable report; **`/zenable:triage`** to address
   unresolved Zenable review comments on the current PR/MR; **`/zenable:pr-metrics`**
   to render your organization's PR delivery history before and after Zenable
   as a local report; **`/zenable:pr-risk`** to flag a PR/MR whose risk level is wrong,
