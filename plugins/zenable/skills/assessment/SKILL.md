@@ -288,25 +288,16 @@ zenable check --branch \
 If the user wants the full tree rather than the branch diff, drop `--branch` and
 pass globs. Show them the command before running it.
 
-**Assessing a subset or one requirement?** Run `zenable check -h` first. If it
-lists a flag that filters by requirement, use it with the selected IDs. If not,
-the check evaluates every requirement in force. Tell the user that, since it
-costs the same as a full run. Either way, reduce the report to the selection:
+**Assessing a subset or one requirement?** Have the CLI do the selecting. Run
+`zenable check -h`, find the option that limits the check to given requirements,
+and add it to the command with the selected IDs. If the installed version has no
+such option, offer to run `zenable self update` and look again. If it is still
+missing, stop and tell the user their CLI does not support this yet. Do not run
+the full check and pick findings out of it by hand.
 
-```bash
-uv run --script <skill-path>/scripts/select_findings.py \
-  --report <workspace>/evidence/findings/zenable-check.json \
-  --requirement <family-id> [--requirement <family-id> ...] \
-  --out <workspace>/evidence/findings/zenable-check.selected.json
-```
-
-Use `zenable-check.selected.json` wherever a later step says `zenable check`
-output. Keep the full report beside it as evidence. Findings with no requirement
-attached, such as those from custom rules, are left out and counted.
-
-**Zero findings is not a pass.** The report does not say which requirements were
-evaluated against which file. Reach each requirement's status through the AI
-review pass below, and treat anything listed under `incomplete` as not checked.
+**Zero findings is not a pass.** Read what the CLI reports about each selected
+requirement, including any it skipped or did not evaluate, and settle each
+requirement's status through the AI review pass below.
 
 **Filter known-noise rules before populating findings.** Some rules are test
 fixtures or universal-good-practice nags that fire on every file and dilute the
@@ -933,8 +924,6 @@ parallel and stay out of your context.
 
 - `scripts/extract_metrics.py` — git-derived metrics into `metrics.json`,
   optionally inlined into the report HTML. Run once per assessment.
-- `scripts/select_findings.py` — reduces the `zenable check` JSON report to the
-  findings attributed to the selected requirements. For a subset or one only.
 - `scripts/hash_artifacts.py` — SHA-256 and deterministic tree-hash of the
   provided artifacts, from a spec, into `evidence/artifacts.json`. Pin with
   `--commit` for reproducible hashes.
@@ -956,7 +945,7 @@ parallel and stay out of your context.
   from the index the app publishes, pins them into the report, and vendors the
   same bytes for `file://` review. Required before building. The template holds
   no pin of its own, so a version bump on the platform needs no change here.
-- Every appendix transform takes `--out <evidence/x.json>` and an optional
+- Every transform takes `--out <evidence/x.json>` and an optional
   `--html <report/index.html>` to inline at build time between its
   `<!-- *-BEGIN/END -->` markers. Tests live in `scripts/tests/`
   (`uv run --with pytest pytest scripts/tests/`).
